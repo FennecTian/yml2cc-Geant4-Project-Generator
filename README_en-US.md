@@ -14,12 +14,31 @@ Due to some updates of yml2cc, the viewer is temporarily removed from the reposi
 
 ```text
 .
-├── yml2cc.py                              # YAML-to-Geant4 C++ project generator
-├── construct.yml                          # Example geometry description file
-├── g4_yml_pyvista_viewer.py               # YAML geometry viewer
-├── g4_yml_pyvista_viewer_requirements.txt # Python dependencies for the viewer
-├── viewer2.py                             # Helper tool for STL assembly and YAML export
-└── models/                                # Example STL models
+├── yml2cc.py                    # YAML-to-Geant4 C++ project generator
+├── construct.yml                # Example geometry description file
+├── requirements.txt             # Generator runtime dependency (PyYAML)
+├── example/                     # Example Geant4 project and build script
+│   ├── CMakeLists.txt           # CMake configuration for the example project
+│   ├── main.cc                  # Program entry point for the example project
+│   ├── build_and_run.sh         # Script to generate, build and run the example project
+│   ├── include/                 # Example project headers
+│   ├── src/                     # Example project sources
+│   ├── init_vis.mac             # Visualization initialization macro
+│   ├── vis.mac                  # Visualization command macro
+│   ├── gui.mac                  # GUI macro
+│   ├── *.STL                    # STL models used by the example project
+│   ├── licenses/                # Third-party licenses for the example project
+│   └── THIRD_PARTY_NOTICES.md   # Third-party notices for the example project
+├── models/                      # Example STL models
+├── licenses/                    # Third-party licenses (CADMesh, Geant4)
+├── tests/test_yml2cc/           # pytest regression tests
+│   ├── README.md                # Test documentation
+│   ├── conftest.py              # Test fixtures
+│   └── test_*.py                # Test cases by feature
+├── THIRD_PARTY_NOTICES.md       # Third-party notices
+├── README.md                    # Chinese documentation
+├── README_en-US.md              # English documentation
+└── LICENSE                      # MIT license
 ```
 
 ## Dependencies

@@ -14,12 +14,31 @@
 
 ```text
 .
-├── yml2cc.py                              # YAML 到 Geant4 C++ 工程的生成器
-├── construct.yml                          # 示例几何描述文件
-├── g4_yml_pyvista_viewer.py               # YAML 几何预览器
-├── g4_yml_pyvista_viewer_requirements.txt # 预览器 Python 依赖
-├── viewer2.py                             # STL 装配与 YAML 导出辅助工具
-└── models/                                # 示例 STL 模型
+├── yml2cc.py                    # YAML 到 Geant4 C++ 工程的生成器
+├── construct.yml                # 示例几何描述文件
+├── requirements.txt             # 生成器运行依赖（PyYAML）
+├── example/                     # 示例 Geant4 工程及构建脚本
+│   ├── CMakeLists.txt           # 示例工程的 CMake 配置
+│   ├── main.cc                  # 示例工程程序入口
+│   ├── build_and_run.sh         # 生成、编译并运行示例工程的脚本
+│   ├── include/                 # 示例工程头文件
+│   ├── src/                     # 示例工程源文件
+│   ├── init_vis.mac             # 可视化初始化宏
+│   ├── vis.mac                  # 可视化命令宏
+│   ├── gui.mac                  # GUI 宏
+│   ├── *.STL                    # 示例工程使用的 STL 模型
+│   ├── licenses/                # 示例工程第三方许可证
+│   └── THIRD_PARTY_NOTICES.md   # 示例工程第三方声明
+├── models/                      # 示例 STL 模型
+├── licenses/                    # 第三方许可证（CADMesh、Geant4）
+├── tests/test_yml2cc/           # pytest 回归测试
+│   ├── README.md                # 测试说明
+│   ├── conftest.py              # 测试夹具
+│   └── test_*.py                # 各功能测试用例
+├── THIRD_PARTY_NOTICES.md       # 第三方声明
+├── README.md                    # 中文说明文档
+├── README_en-US.md              # 英文说明文档
+└── LICENSE                      # MIT 许可证
 ```
 
 ## 依赖
