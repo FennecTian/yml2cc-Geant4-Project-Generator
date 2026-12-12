@@ -1,0 +1,579 @@
+# 用于 yml2cc 的示例构建文本 Created by Tian
+
+# =========================================
+# 规则介绍
+# =========================================
+# NOTE: 这一长段注释主要用于解释完成一个 yml2cc 构建文档的具体规则。希望从实例中学习的话可以直接跳转到下面的例子，遇到困难时在回过头来看这一部分。
+# 
+# yaml 是一种标记语言，通过嵌套字典与列表的方式来记录各种配置，用缩进来表示这些嵌套的层级关系，具有丰富的灵活性，并且可以与 python 的嵌套列表和字典轻松互转。
+# yml2cc 在使用时，需要编辑一个满足特定结构的 yaml 文档，一个最小的示例如下：
+#
+# namespace: nTOF
+# projectname: Simulation
+# world:
+#   material: G4_AIR
+#   shape: G4Box
+#   parameters: 50.0*m, 50.0*m, 50.0*m
+#
+# 这表示：生成 C++ 代码采用 "nTOF" 这个命名空间，整个项目放在 "Simulation" 文件夹中，并定义了 world 体积，提供了三个属性：材料为空气，形状为立方体，在生成这个体积时调用函数的参数为 "50.0*m, 50.0*m, 50.0*m"。
+# 任何一个有效的 yaml 文档，最外层必须是一个名为 world 的体积，world有且仅有一个
+# 其他体积必须要定义在 world 之下，作为其 subvolume。例如：
+#
+# world:
+#   material: G4_AIR
+#   shape: G4Box
+#   parameters: 50.0*m, 50.0*m, 50.0*m
+#   subvolumes:
+#     water:
+#       material: G4_WATER
+#       shape: G4Tubs
+#       parameters: 0, 7.0*cm, 7.5*cm, 0, 360*deg
+#
+# 这里定义了一个名为 water 的体积，圆柱体，材料为水
+# 每个体积用“体积名:体积详情”的方式定义。体积详情是一个字典，记录这个体积的具体信息。每个条目称为这个体积的某个“属性”
+# 每个体积必须包含 material、shape、parameters 三个属性。这是构建的基本要素，缺一不可。
+# 体积的可选属性包括 position、color、rotation、subvolumes。
+# subvolumes 也是一个字典，记录这个体积内部包含的子体积。键为子体积的名称，值为子体积的属性。子体积的定义方式与父体积相同，可以递归嵌套，且子体积也可以有子体积。
+# color是一个4元素列表（[r, g, b, a]，在0.0到1.0之间），表示体积的颜色和透明度; 或者一个内置字符串，表示体积的颜色（如Red、Green、Blue等）。如果没有color键，默认颜色是灰色（0.5, 0.5, 0.5, 1.0）。
+
+
+# 简单 position 是一个3元素列表（[x, y, z]，带单位），表示体积的中心点相对母体积的位置。例如 [-0.4*m, -0.4*m, 0]。当某个体积需要复制多份，或者希望使用变量时，会有一些其他的规则，参见下文。
+
+
+# 简单 rotation 的规则：
+# rotation是一个列表，每个元素是一个字典，表示一次旋转操作。
+# 实际中程序会按照列表的顺序依次执行这些旋转
+# 每个旋转操作的字典必须包含一个键，表示旋转轴（x、y或z），以及一个键，表示旋转角度（带单位）。例如：
+# rotation:
+#   - x: 90.0*deg
+#   - y: 45.0*deg
+# 表示先绕x轴旋转90度，再绕y轴旋转45度。旋转操作的顺序会影响最终的体积位置和方向，因此需要根据实际需求合理安排旋转顺序。
+# 同样地，当某个体积需要复制多份，或者希望使用变量时，会有一些其他的更复杂的规则，参见下文。
+
+
+# material 属性的规则：
+# 可以是Geant4内置的材料名称，如G4_AIR、G4_WATER等，这种情况下material的值是一个字符串
+# material 也可以是用户自定义的材料，这种情况下 material 的值是一个字典，包含以下键：
+# name: 材料名称，字符串
+# density: 材料密度，带单位的数值
+# components: 材料成分，列表，每个元素是一个字典，包含以下键：
+# element: 元素名称，字符串，如H、C、O等
+# fraction: 元素在材料中的质量分数，数值。为避免浮点误差导致总和不等于1（这在 Geant4 中会产生报错），建议始终采用整数
+# 例如：一个包含了两种元素的材料定义如下：
+# material:
+#   name: pXylene
+#   density: scintDensity
+#   components:
+#     - element: C
+#       fraction: 8
+#     - element: H
+#       fraction: 10
+
+
+# shape的规则：
+# 对于不同的shape类型，体积详情中还需要包含特定的键。例如：
+# 1.如果shape是G4内置类型，则需要包含一个 parameters 键。这个键将会定义一组文本，文本会直接放进源代码参数传递的部分，所以需要包括与官方文档一致的参数组合。
+# 可用内置类型：
+# ['G4Box', 'G4Tubs', 'G4CutTubs', 'G4Cons', 'G4Para', 'G4Trd', 'G4Sphere',
+#   'G4Trap', 'G4Orb', 'G4Torus', 'G4Polycone', 'G4GenericPolycone',
+#   'G4Polyhedra', 'G4EllipticalTube', 'G4Ellipsoid', 'G4EllipticalCone',
+#   'G4Hype', 'G4Tet', 'G4ExtrudedSolid', 'G4TwistedBox', 'G4TwistedTrap',
+#   'G4TwistedTrd', 'G4GenericTrap', 'G4TwistedTubs']
+# 例如：
+#     shape: G4Box
+#     parameters: 50.0*m, 50.0*m, 50.0*m
+# 则转为代码为：auto {volume_name}SV = new G4Box("{volume_name}", 50.0*m, 50.0*m, 50.0*m);
+#
+# 2.如果shape是STL，则需要包含file键，表示STL文件的路径，以及可选的scale键和offset键，表示STL模型的缩放比例和偏移量。默认分别为1.0和0.0, 0.0, 0.0
+# STL文件路径可以是绝对路径，也可以是相对于转换器python文件目录的相对路径。
+# 例如：
+# PMTContainer:
+#   material: G4_STAINLESS-STEEL
+#   shape: STL
+#   file: ./models/PMTHolder.STL
+#   scale: 2
+#   offset: [0, 0, 0]
+#
+# 3.如果shape是union、intersection、subtraction中的一种，则需要定义两个子体积，分别为subshape1和subshape2。此处不需要定义subshape的材料。
+# 可选：可以给出第二个形状相对于第一个形状的位置和旋转，
+# 设置第二个形状的位置时，采用shape2position参数
+# 设置第二个形状的旋转时，采用shape2rotation参数
+# 例如：
+# intersectionVolume:
+#   material: G4_Al
+#   shape: intersection
+#   subshape1:
+#     name: intersectionSphere
+#     shape: G4Orb
+#     parameters: 55*mm
+#   subshape2:
+#     name: intersectionBox
+#     shape: G4Box
+#     parameters: 45*mm, 35*mm, 60*mm
+#   shape2position: [15*mm, 0, 0]
+#   shape2rotation:
+#    - y: 20*deg
+
+
+# 额外 include 规则（可选用）：
+# 这个区块在 yaml 中所有体积的定义之外，是 yaml 文件最外层的键，用于在 DetectorConstruction.cc 顶层头文件部分添加一些额外头文件。
+# 注意：无论是否有这个区块，程序都会自动生成一部分头文件，包括'DetectorConstruction.hh', 'G4Material.hh', 'G4NistManager.hh',等等。
+# 使用的 Geant4 内置的体积也会自动包含进顶部区块，例如 G4Box 等。所以不使用这个区块很多时候也不影响使用。
+# 本功能用于在 DetectorConstruction 中引入一些额外的头文件，用于定义矢量等参数，因此添加了这个规则。
+# 添加的一行文本中没有“.”，则添加 GEANT4 风格的 “.hh” 后缀，否则直接使用文本中指定的后缀。当使用 < > 将头文件括起来的时候，不加后缀
+# 例如：
+# includes:
+#   - <cmath>
+#   - <vector>
+#   - <array>
+# 这个规则通常和下面的变量规则同时使用，用于在代码中引入 std 库中的 <vector> 或者别的一些类，然后在变量区中定义相关变量。
+
+
+# 变量规则（可选用）：
+# 有时会需要在 DetectorConstruction.cc 的主构建函数“Construct”中定义一些变量辅助建模，因此添加了这个规则。
+# 这个区块也在 yaml 中所有体积的定义之外，是 yaml 文件最外层的键。
+# variables 既可以写成列表（每项一条语句），也可以写成多行文本（variables: |），生成器会按行写入变量区。
+# 例如：
+# variables:
+#   - const G4double worldSize = 50.0 * m;
+#   - const G4double scintRadius = 7.0 * cm;
+#   - const G4double scintLength = 15.0 * cm;
+# 或者：
+# variables: |
+#   const G4double worldSize = 50.0 * m;
+#   const G4double scintRadius = 7.0 * cm;
+#   const G4double scintLength = 15.0 * cm;
+#
+# 变量会放在 Construct 函数最前面的“变量区”中，格式如下：
+#
+# // This section is automatically managed by yml2cc.
+# // Do not modify its contents manually.
+# // Changes will be overwritten during reconstruction.
+# //
+# // YML2CC BEGIN VARIABLES: 8f3a2b71-6d94-4ca8-b2e5-17c09a4f6d83
+#
+# const G4double worldSize = 50.0 * m;
+# const G4double scintRadius = 7.0 * cm;
+# const G4double scintLength = 15.0 * cm;
+#
+# // YML2CC END VARIABLES: 8f3a2b71-6d94-4ca8-b2e5-17c09a4f6d83
+# 
+# 然后就可以在定义参数的时候使用变量了。例如在定义 world 的时候，可以这么写：
+# parameters: worldSize/2, worldSize/2, worldSize/2
+#
+# 当以列表形式传入时，程序会假定变量区的每一行都是一句合理的C++代码，并正确添加了分号。在这行中没有找到分号时，会给出警告。
+# 写成多行文本的时候不会警告。
+# 需要用户自行保证变量定义的正确性，脚本不检查 C++ 语法。
+
+
+# 当需要在 Construct 函数返回前，执行一些代码的话（例如处理未 delete 的变量），可以使用 beforereturn 关键字。
+# 这个区块也在 yaml 中所有体积的定义之外，是 yaml 文件最外层的键。
+# 要求必须填写字符串。
+# 例如：
+# beforereturn: |
+#   delete somevariable;
+
+
+# 体积复制规则（可选用）：
+# Geant4 支持将一个逻辑体积放置多次，并按照 Copy number 区分。如果想将一个 LV 放置为多个 PV，就可以使用 Copy number 和复制规则。
+# 这在构建大量重复体积或者大面阵探测区域的时候尤为好用。
+# 具体而言，主要有两种用法：
+# 1. 对某个体积中使用 placements 属性。此时 position 和 rotation 属性将被忽略。
+# placements 属性应当是个列表，列表中的每个元素都是一个字典，键为 copynumber, position, rotation。
+# 必须包含 copynumber 键，表示该 PV 的复制编号。
+# position 和 rotation 键是可选的，如果没有提供，则使用默认位置（0,0,0）和旋转（不旋转）。
+# 例如：（定义了 3 个体积）
+# placements:
+#   - position: [0, 0, 0]
+#     rotation:
+#       - x: 45 * deg
+#     copynumber: 0
+#
+#   - position: [60*mm, 0, 0]
+#     rotation:
+#       - y: 90 * deg
+#     copynumber: 1
+#
+#   - position: [120*mm, 0, 0]
+#     copynumber: 2
+#
+# 2. 配合变量使用：仍然采用 position 和 rotation 键，但这两个键在 yaml 文件中的字面值一定是一个字符串，且一定是变量区定义的一个可索引的变量。
+# 这被称为 PV 的索引式定义。
+# 然后每个体积接受一个 copynumber 键，表示该 PV 复制多少次，也即前面两个可索引变量索引多少个。
+# 当 copynumber 传入单个非负整数时，对应 C++ 代码中可索引变量的索引和这个体积的 copy number 都从 0 开始，到 copynumber-1 结束。
+# 当 copynumber 传入一个包括两个非负整数的数组时（右>左），copy number 从左到右-1，但使用可索引变量的索引从 0 到(右-左-1)
+# 当 copynumber 传入三个整数时，表示 copynumber 取值为 [起始, 步进, 终止]。终止不会被取到，起始一定被取到。起始和终止都是非负整数，步进只需要是整数即可，但是要求三者满足正确的条件，使得给出的copynumber数有限。此时使用可索引变量的索引为 0 到 copy number的个数-1
+# 当 copynumber 传入四个非负整数时，含义为[copy number起始,copy number终止,索引起始,索引终止]。终止不会被取到，终止>起始，且两个区间数字的个数相同
+# 当 copynumber 传入六个整数时，含义为[copy number起始,copy number步进,copy number终止,索引起始,索引步进,索引终止]。要求两个区间满足上述要求，且数字个数相同。
+# 程序会检查传入的数字是否符合正确条件并给出报错。copy number输入除了上述之外的其他形式也会报错。
+# 用户需要自行保证索引变量的定义和使用正确性，yml2cc 只会检查索引变量这串文本是否在变量区出现过，如果没出现过也仅给出警告。
+# 这给了用户产生种类繁多的 PV 的能力，同时不必增大 yml2cc 脚本太多的复杂度。
+# 使用示例：(放置4个扇形，共用一个中心位置，旋转 90°)
+# includes:
+#   - <array>
+# variables: |
+#   std::array<G4RotationMatrix, 4> sectorRotations{};
+#   for (G4int i = 0; i < 4; ++i) {
+#       sectorRotations[i].rotateZ(i*90*deg);
+#   }
+# ... 前面的体积定义
+# sectorArray:
+#   material: G4_Al
+#   shape: G4Tubs
+#   parameters: 45*mm, 75*mm, 15*mm, 0, 40*deg
+#   position: [0, -1.0*m, 0]
+#   rotation: sectorRotations
+#   copynumber: 4
+# 
+# 3. 两种使用方法可以结合。既可以采用 placements 属性，也可以直接在体积下定义 position 和 rotation。只要识别到 position 和 rotation 其中有一个传入的是字符串，就会将其按照索引变量处理（即使是在 placements 列表中）。
+# 这些都是可以实现的：先放置一串不同位置的探测器，采用相同的旋转；再放置一串位置和旋转都不同的探测器，再放置一系列零散的单个探测器。每个探测器都有不同的 copy number。
+# 而且可以很轻松的切换只含奇数编号的探测器和只含偶数编号的探测器。
+
+
+# 重叠性检查规则（可选用）：
+# 重叠检查默认开启。如果需要关闭某个 PV 的重叠性检查，可以在该 PV 的定义中添加 checkoverlap: false 键值对。
+# 例如，通过通常方式定义的体积，没有放置在多个位置，则直接在该体积的定义中添加 checkoverlap: false 即可。
+# 如果使用了 placements 关键字，则需要在 placements 中所需项目中添加 checkoverlap: false 键值对。
+# 如果某个 PV 是通过索引式定义的，则可以给 checkoverlap 传入一个可索引的变量，程序将会按照和 PV 放置时相同的方式索引
+
+
+
+# =========================================
+# 以下开始为一个具体示例
+# =========================================
+# 首先，每个项目需要规定命名空间名称和项目名称，项目名称用于创建文件夹
+namespace: example
+projectname: example
+
+# 然后，你可以用 include 定义额外头文件。Geant4 头文件可省略 .hh，标准库头文件使用尖括号。
+# 几何体所需的头文件通常由 yml2cc 自动收集；这里演示手动添加。
+includes:
+  - G4Cons
+  - G4Box.hh  # 前面这两个只要在下面用到，就已经自动收集了，即使这里再写一遍也不会重复定义的。不带.后缀的会自动加上后缀.hh
+  - <cmath>
+  - <vector>
+  - <array>  # 这几个都是额外添加的
+
+# 多行变量区：支持普通变量、C++ 表达式、容器及循环初始化。
+# 以下变量均采用值类型或 RAII 容器，不使用裸指针、new 或 delete。
+# 对于 G4Transform3D 放置接口，局部旋转矩阵只需在构建期间有效。
+variables: |
+  // 基础几何参数。G4Box、G4Tubs 的相应长度参数为半长。
+  const G4double worldHalfSize = 2.5*m;
+  const G4double detectorRadius = 35*mm;
+  const G4double detectorHalfLength = 60*mm;
+  const G4double scintDiameter = 54*mm;
+  const G4double scintRadius = scintDiameter/2.0;
+  const G4double scintHalfLength = 30*mm;
+  const G4double scintDensity = 0.861*g/cm3;
+  const G4double scintZ = 20*mm;
+  const G4double guideHalfLength = 8*mm;
+  const G4double guideZ = scintZ - scintHalfLength - guideHalfLength;
+  const G4double referenceAngle = 15*deg;
+
+  // 示例 A：一个固定大小的 std::array，用于直接索引放置。
+  const std::array<G4ThreeVector, 3> calibrationPositions = {
+      G4ThreeVector(-1.2*m, -0.9*m, 0),
+      G4ThreeVector(-1.2*m, -0.7*m, 0),
+      G4ThreeVector(-1.2*m, -0.5*m, 0)
+  };
+
+  // 示例 B：使用循环构造 3 行 x 5 列的六角密排候选位置。
+  // pitch 是中心间距；留出足够空间，使带倾角的包络体也不会相交。
+  const G4int nRows = 3;
+  const G4int nCols = 5;
+  const G4double pitch = 160*mm;
+  const G4double rowPitch = std::sqrt(3.0)/2.0*pitch;
+  const G4double arrayY = 0.6*m;
+
+  std::vector<G4ThreeVector> detectorPositions;
+  std::vector<G4RotationMatrix> detectorRotations;
+  detectorPositions.reserve(nRows*nCols);
+  detectorRotations.reserve(nRows*nCols);
+
+  for (G4int row = 0; row < nRows; ++row) {
+      for (G4int col = 0; col < nCols; ++col) {
+          const G4double x = (col - (nCols-1)/2.0 + 0.5*(row%2))*pitch;
+          const G4double y = arrayY + (row - (nRows-1)/2.0)*rowPitch;
+          detectorPositions.emplace_back(x, y, 0);
+
+          // 与旧版旋转列表保持相同的矩阵语义，生成器负责取逆。
+          G4RotationMatrix rotation;
+          rotation.rotateX((row-1)*5*deg);
+          rotation.rotateY((col-2)*5*deg);
+          detectorRotations.push_back(rotation);
+      }
+  }
+
+  // 独立的小型位置数组，取自主阵列中尚未放置的索引 3、4、5。
+  // 按值复制，而不是保留指向 vector 元素的指针或引用。
+  const std::array<G4ThreeVector, 3> oddGroupPositions = {
+      detectorPositions[3], detectorPositions[4], detectorPositions[5]
+  };
+
+  // 示例 C：同一个位置使用不同旋转，放置四个互不重叠的扇形。并对每个扇形定义是否检查 Overlap
+  // 每个扇形仅占 40 度，旋转间隔 90 度，因此不会互相覆盖。
+  std::array<G4RotationMatrix, 4> sectorRotations{};
+  for (G4int i = 0; i < 4; ++i) {
+      sectorRotations[i].rotateZ(i*90*deg);
+  }
+  const std::vector<G4bool> sectorOverlapChecks = {true, false, true, false};
+
+  // 示例 D：局部数组作为 G4Polycone 构造参数。
+  // 使用 std::array::data() 传入连续数据，G4Polycone 构造时复制所需数据。
+  const G4int nPlanes = 4;
+  const std::array<G4double, nPlanes> zPlanes = {-45*mm, -15*mm, 15*mm, 45*mm};
+  const std::array<G4double, nPlanes> rInner = {0, 0, 0, 0};
+  const std::array<G4double, nPlanes> rOuter = {15*mm, 35*mm, 35*mm, 20*mm};
+
+# 返回前执行代码：打印一行提示
+beforereturn: |
+  G4cout << "Note: Construct Finished." << G4endl;
+
+world:  # 世界的定义
+  material: G4_AIR
+  shape: G4Box
+  parameters: worldHalfSize, worldHalfSize, worldHalfSize  # 使用变量
+  color: [0.5, 0.5, 0.5, 0.0]
+  subvolumes:
+
+    # =====================================================================
+    # 1. 普通单次放置：采用内置材料、引用变量、按顺序进行旋转、并指定颜色。
+    #    这里未指定 copynumber，单次放置的 Copy Number 默认为 0。
+    # =====================================================================
+    rotationTest:
+      material: G4_Al
+      shape: G4Box
+      parameters: 30*mm, 15*mm, 50*mm
+      position: [-1.5*m, 0.7*m, 0]
+      rotation:
+        - x: referenceAngle
+        - y: 2*referenceAngle
+      color: [0.8, 0.45, 0.2, 1.0]
+      checkoverlap: true
+
+    # =====================================================================
+    # 2. 显式多次放置：将生成一个 SV 和 LV，两个 PV，手动指定编号。
+    #    第一个项目省略位置、旋转，所以会采用原点及单位旋转矩阵。
+    # =====================================================================
+    referenceBlocks:
+      material: G4_Al
+      shape: G4Box
+      parameters: 15*mm, 20*mm, 25*mm
+      color: White
+      placements:
+        - copynumber: 7
+        - position: [-0.4*m, -0.4*m, 0]
+          rotation:
+            - z: 30*deg
+          copynumber: 9
+
+    # =====================================================================
+    # 3. 直接索引式放置：仅 position 为字符串，rotation 为固定列表。
+    #    copynumber 为单个整数 N：Copy Number 和索引均为 0 到 N-1。
+    #    结果：三个 PV，编号 0、1、2，共享同一个 calibrationCellLV。
+    # =====================================================================
+    calibrationCell:
+      material: G4_WATER
+      shape: G4Box
+      parameters: 20*mm, 20*mm, 30*mm
+      position: calibrationPositions
+      rotation:
+        - x: referenceAngle
+      copynumber: 3
+      color: Cyan
+
+    # =====================================================================
+    # 4. 混合 placements：显式放置、固定旋转、索引旋转及范围映射。
+    #    detectorArea 代表单个探测器的空气包络，而不是整个阵列的母体积。
+    #    所有放置共用 detectorAreaLV，内部结构只构建一次。
+    # =====================================================================
+    detectorArea:
+      material: G4_AIR
+      shape: G4Tubs
+      parameters: 0, detectorRadius, detectorHalfLength, 0, 360*deg
+      color: [0.6, 0.6, 0.6, 0.12]
+
+      # 存在 placements 时，外层 position / rotation 不参与放置。
+      placements:
+        # 两整数：[copy起始, copy终止)，变量索引从 0 开始。
+        # Copy Number = 10, 11, 12；变量索引 = 0, 1, 2。
+        - position: detectorPositions
+          rotation: detectorRotations
+          copynumber: [10, 13]
+
+        # 三整数：[copy起始, copy步进, copy终止]，终止值不取到。
+        # Copy Number = 21, 23, 25；oddGroupPositions 索引 = 0, 1, 2。
+        # 此数组实际对应主阵列索引 3, 4, 5；本组共用固定旋转。
+        - position: oddGroupPositions
+          rotation:
+            - z: referenceAngle
+          copynumber: [21, 2, 27]
+
+        # 四整数：[copy起始, copy终止, 索引起始, 索引终止]。
+        # Copy Number = 30, 31, 32；索引 = 6, 7, 8。
+        # 只索引位置，省略 rotation 时使用单位旋转矩阵。
+        - position: detectorPositions
+          copynumber: [30, 33, 6, 9]
+
+        # 六整数：[copy起始, copy步进, copy终止, 索引起始, 索引步进, 索引终止]。
+        # 同时演示负步进与稀疏选择。
+        # Copy Number = 45, 43, 41；索引 = 14, 12, 10。
+        # 主阵列的 9、11、13 号位置有意留空。
+        - position: detectorPositions
+          rotation: detectorRotations
+          copynumber: [45, -2, 39, 14, -2, 8]
+
+        # 显式放置两个额外的探测器，编号与前面各组独立。
+        - position: [-1.0*m, 0.6*m, 0]
+          rotation:
+            - y: 20*deg
+          copynumber: 100
+
+        # 演示关闭此 PV 的构造时重叠检查。
+        - position: [1.0*m, 0.6*m, 0]
+          copynumber: 101
+          checkoverlap: false
+
+      # 以下所有子体积均相对于 detectorArea 的局部坐标定义。
+      # 14 个 detectorArea 实例各自拥有相同的内部几何；子 PV 只创建一次。
+      # 在 scintillator 中记录响应时，GetCopyNumber(1) 是探测器通道编号，
+      # GetCopyNumber(0) 则是闪烁体自身的编号（这里为 0）。
+      subvolumes:
+        scintillator:
+          # 自定义材料：p-xylene (C8H10)。
+          # 整数 fraction 在当前生成器中调用 AddElement 的原子数重载，
+          # 因此这里的 8、10 表示化学计量原子数，而不是质量分数。
+          material:
+            name: pXylene
+            density: scintDensity
+            components:
+              - element: C
+                fraction: 8
+              - element: H
+                fraction: 10
+          shape: G4Tubs
+          parameters: 0, scintRadius, scintHalfLength, 0, 360*deg
+          position: [0, 0, scintZ]
+          color: [0.1, 0.8, 0.45, 0.8]
+
+        # 铝外壳采用空心圆柱，不与闪烁体重叠。
+        scintillatorContainer:
+          material: G4_Al
+          shape: G4Tubs
+          parameters: scintRadius+0.5*mm, scintRadius+2*mm, scintHalfLength, 0, 360*deg
+          position: [0, 0, scintZ]
+          color: [0.75, 0.75, 0.75, 0.35]
+
+        # 简化的石英光导，端面与闪烁体相接。
+        lightGuide:
+          material: G4_SILICON_DIOXIDE
+          shape: G4Tubs
+          parameters: 0, scintRadius, guideHalfLength, 0, 360*deg
+          position: [0, 0, guideZ]
+          color: [0.2, 0.7, 1.0, 0.45]
+
+        # 简化的光阴极几何，仅演示子体积放置，并非真实 PMT 光学模型。
+        photocathode:
+          material: G4_Al
+          shape: G4Tubs
+          parameters: 0, 9*mm, 0.05*mm, 0, 360*deg
+          position: [0, 0, guideZ-guideHalfLength-0.05*mm]
+          color: Blue
+
+    # =====================================================================
+    # 5. 展示仅 rotation 为索引变量的情况：固定位置、不同旋转。
+    #    四个扇形围绕同一原点，但所占角区不同，避免几何重叠。每个扇形独立设置重叠检查
+    # =====================================================================
+    sectorArray:
+      material: G4_Al
+      shape: G4Tubs
+      parameters: 45*mm, 75*mm, 15*mm, 0, 40*deg
+      position: [0, -1.0*m, 0]
+      rotation: sectorRotations
+      copynumber: 4
+      color: Yellow
+      checkoverlap: sectorOverlapChecks
+
+    # =====================================================================
+    # 6. 展示嵌套布尔运算：union 与 subtraction。
+    #    第二个子形状的位置、旋转相对于第一个子形状的局部坐标系。
+    #    切割工具穿过盒体，避免切割面与盒体外表面完全重合；
+    #    锥台与带孔盒体在 z 方向有实际交叠，避免仅在表面相接的并集。
+    # =====================================================================
+    testunion:
+      material: G4_WATER
+      position: [1.2*m, -0.8*m, 0]
+      color: [0.25, 0.45, 0.9, 0.7]
+      shape: union
+      subshape1:
+        name: unioncone
+        shape: G4Cons
+        parameters: 0, 40*mm, 0, 60*mm, 60*mm, 0, 360*deg
+      subshape2:
+        name: unionbox
+        shape: subtraction
+        subshape1:
+          name: subbox1
+          shape: G4Box
+          parameters: 35*mm, 35*mm, 30*mm
+        subshape2:
+          name: subbox2
+          shape: G4Box
+          parameters: 12*mm, 12*mm, 50*mm
+        shape2position: [5*mm, 0, 0]
+        shape2rotation:
+          - x: 10*deg
+          - z: 25*deg
+      shape2position: [0, 0, 70*mm]
+      shape2rotation:
+        - z: referenceAngle
+
+    # 交集：一个球和一个偏移、旋转后的盒体，仅保留公共区域。
+    testintersection:
+      material: G4_Al
+      shape: intersection
+      subshape1:
+        name: intersectionSphere
+        shape: G4Orb
+        parameters: 55*mm
+      subshape2:
+        name: intersectionBox
+        shape: G4Box
+        parameters: 45*mm, 35*mm, 60*mm
+      shape2position: [15*mm, 0, 0]
+      shape2rotation:
+        - y: 20*deg
+      position: [1.65*m, -0.8*m, 0]
+      color: [0.8, 0.3, 0.25, 0.8]
+
+    # =====================================================================
+    # 7. 展示数组作为形状参数：演示 parameters 不局限于标量变量。
+    #    在变量区定义的 std::array::data() 提供 G4Polycone 所需的数组指针。通过这种方式定义的变量不需要手动分配和释放数组。
+    # =====================================================================
+    polyconeTest:
+      material: G4_Al
+      shape: G4Polycone
+      parameters: 0, 360*deg, nPlanes, zPlanes.data(), rInner.data(), rOuter.data()
+      position: [0.7*m, -0.8*m, 0]
+      color: Magenta
+
+    # =====================================================================
+    # 8. STL 示例：保留原示例的模型文件路径，导入两个 STL 文件。
+    # =====================================================================
+    exampleSTL:
+      material: G4_STAINLESS-STEEL
+      shape: STL
+      file: ./models/exampleItem.STL
+      scale: 2
+      offset: [0, 0, 0]
+      color: White
+      position: [-1.6*m, 1.6*m, 0]
+    
+    exampleSTL2:
+      material: G4_WATER
+      shape: STL
+      file: ./models/Bottle.STL
+      color: [0.0, 1.0, 1.0, 1.0]
+      position: [1.6*m, 1.6*m, 0]
+

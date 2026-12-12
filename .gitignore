@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# CMake and build files
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Generated test projects
+/test/
+/TestProject/
+/example/
+
+# Simulation outputs
+*.root
+*.h5
+*.hdf5
+*.log
+
+# Geant4 command history
+.g4_hist
+
+# Temporary files
+*.swp
+*.bak
+*~
+
+# Local configuration
+.env
