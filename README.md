@@ -1,10 +1,14 @@
 # yml2cc
 
+![License](https://img.shields.io/badge/License-MIT-blue) ![Python](https://img.shields.io/badge/Language-Python-blue) ![Geant4](https://img.shields.io/badge/Framework-Geant4-orange) ![YAML](https://img.shields.io/badge/Configuration-YAML-red)
+
 **简体中文** | [English Version](./README_en-US.md)
 
 `yml2cc` 是一个基于 YAML ，面向 Geant4 的几何工程生成工具。本项目将 Geant4 建模时真正需要人为提供的信息剥离出来，自动生成一般 Geant4 工程中都有的重复代码，可大大降低完成一个 Geant4 项目的工程难度。它读取一个 YAML 文件中的探测器几何描述，生成一个可编译运行的 Geant4 CMake 工程，并支持内置 Geant4 solid、STL 模型和简单布尔几何。
 
 仓库中还包含一个 PyVista/Qt 预览器，可以在生成和编译 Geant4 工程之前快速检查 YAML 几何层级、STL 位置、颜色和大致形状。
+
+由于新版本 yml2cc 更新，预览器功能暂时移除，待后续更新完善。
 
 ## 文件说明
 
@@ -31,6 +35,9 @@
 生成器生成 Geant4 项目的过程只用到了 Python，是不依赖于 C++ 和 Geant4 的。但是后续实际运行模拟需要，生成器仅用于辅助建模，不提供模拟能力。
 
 预览器额外需要：
+
+> ⚠️ **注意：**
+> 预览功能在新版 yml2cc 下暂时无法使用，目前已从仓库中移除。
 
 ```bash
 pip install -r g4_yml_pyvista_viewer_requirements.txt

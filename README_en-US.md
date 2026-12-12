@@ -1,11 +1,14 @@
-
 # yml2cc
+
+![License](https://img.shields.io/badge/License-MIT-blue) ![Python](https://img.shields.io/badge/Language-Python-blue) ![Geant4](https://img.shields.io/badge/Framework-Geant4-orange) ![YAML](https://img.shields.io/badge/Configuration-YAML-red)
 
 [简体中文](./README.md) | **English Version**
 
 `yml2cc` is a YAML-based Geant4 geometry project generator. By isolating the essential user-provided information required for Geant4 modeling and automatically generating the boilerplate code common to standard Geant4 projects, it significantly lowers the engineering effort needed to build a Geant4 simulation project. It reads a detector geometry description from a YAML file and generates a ready-to-compile-and-run Geant4 CMake project, with support for built-in Geant4 solids, STL models, and basic Boolean solids.
 
 This repository also includes a PyVista/Qt viewer for quickly inspecting the YAML geometry hierarchy, STL placements, colors, and approximate shapes before generating and compiling the Geant4 project.
+
+Due to some updates of yml2cc, the viewer is temporarily removed from the repository and may be updated and improved later.
 
 ## File Overview
 
@@ -32,6 +35,9 @@ The generator itself requires:
 Generating a Geant4 project only uses Python and does not depend on C++ or Geant4. However, they are required later to build and run the actual simulation—the generator only assists with geometry modeling and does not provide simulation capabilities itself.
 
 The viewer additionally requires:
+
+> ⚠️ **Notice:**
+> This feature is temporarily unavailable with the new version of yml2cc and has currently been removed from the repository.
 
 ```bash
 pip install -r g4_yml_pyvista_viewer_requirements.txt
