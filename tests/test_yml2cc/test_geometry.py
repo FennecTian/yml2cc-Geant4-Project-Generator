@@ -70,10 +70,11 @@ def test_nested_placements_materials_and_colours(project):
         assert f'crystalMat->AddElement(nist->FindOrBuildElement("{element}", isotopes), 1)' in code
     assert 'new G4Tubs("holder", 0, 1*cm, 2*cm, 0, 360*deg)' in code
     assert 'new G4LogicalVolume(crystalSV, crystalMat, "crystalLV")' in code
-    assert code.index("holderRotation->rotateZ(40*deg)") < code.index("holderRotation->rotateX(15*deg)")
-    assert ('new G4PVPlacement(holderRotation, G4ThreeVector(4*cm, 3*cm, 2*cm), '
-            'holderLV, "holderPV", worldLV,') in code
-    assert ('new G4PVPlacement(nullptr, G4ThreeVector(0, 0, 0), '
+    assert (code.index("yml2cc_holder_rotation_single.rotateZ(40*deg)")
+            < code.index("yml2cc_holder_rotation_single.rotateX(15*deg)"))
+    assert ('new G4PVPlacement( G4Transform3D(yml2cc_holder_rotation_single.inverse(), '
+            'G4ThreeVector(4*cm, 3*cm, 2*cm)), holderLV, "holderPV", worldLV,') in code
+    assert ('new G4PVPlacement( G4Transform3D(G4RotationMatrix(), G4ThreeVector(0, 0, 0)), '
             'crystalLV, "crystalPV", holderLV,') in code
     assert 'worldLV, "worldPV", nullptr,' in code
     assert "return worldPV;" in code
@@ -99,9 +100,10 @@ def test_boolean_solids_use_both_operands_and_transform(project, operation, soli
     assert f'#include "{solid}.hh"' in code
     assert 'new G4Box("box", 1*cm, 2*cm, 3*cm)' in code
     assert 'new G4Orb("orb", 4*mm)' in code
-    assert "orbRotation->rotateY(30*deg)" in code
+    assert "orbRotation.rotateY(30*deg)" in code
     assert "orbPosition = G4ThreeVector(2*mm, 0, 0)" in code
-    assert f'new {solid}("result", boxSV, orbSV, orbRotation, orbPosition)' in code
+    assert (f'new {solid}("result", boxSV, orbSV, '
+            'G4Transform3D(orbRotation.inverse(), orbPosition))') in code
 
 
 @pytest.mark.parametrize("path_style", ["dot-relative", "absolute", "relative"])
