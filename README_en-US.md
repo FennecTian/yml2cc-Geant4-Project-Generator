@@ -6,6 +6,8 @@
 
 `yml2cc` is a YAML-based Geant4 geometry project generator. By isolating the essential user-provided information required for Geant4 modeling and automatically generating the boilerplate code common to standard Geant4 projects, it significantly lowers the engineering effort needed to build a Geant4 simulation project. It reads a detector geometry description from a YAML file and generates a ready-to-compile-and-run Geant4 CMake project, with support for built-in Geant4 solids, STL models, and basic Boolean solids.
 
+`yml2cc` follows the single-file design principle: all functional code is contained in a single file, so you only need to copy the single file `yml2cc.py` to any place where it is needed to use it.
+
 This repository also includes a PyVista/Qt viewer for quickly inspecting the YAML geometry hierarchy, STL placements, colors, and approximate shapes before generating and compiling the Geant4 project.
 
 Due to some updates of yml2cc, the viewer is temporarily removed from the repository and may be updated and improved later.
@@ -16,25 +18,10 @@ Due to some updates of yml2cc, the viewer is temporarily removed from the reposi
 .
 ├── yml2cc.py                    # YAML-to-Geant4 C++ project generator
 ├── construct.yml                # Example geometry description file
-├── requirements.txt             # Generator runtime dependency (PyYAML)
-├── example/                     # Example Geant4 project and build script
-│   ├── CMakeLists.txt           # CMake configuration for the example project
-│   ├── main.cc                  # Program entry point for the example project
-│   ├── build_and_run.sh         # Script to generate, build and run the example project
-│   ├── include/                 # Example project headers
-│   ├── src/                     # Example project sources
-│   ├── init_vis.mac             # Visualization initialization macro
-│   ├── vis.mac                  # Visualization command macro
-│   ├── gui.mac                  # GUI macro
-│   ├── *.STL                    # STL models used by the example project
-│   ├── licenses/                # Third-party licenses for the example project
-│   └── THIRD_PARTY_NOTICES.md   # Third-party notices for the example project
+├── requirements.txt             # Generator runtime dependency (just PyYAML)
 ├── models/                      # Example STL models
 ├── licenses/                    # Third-party licenses (CADMesh, Geant4)
-├── tests/test_yml2cc/           # pytest regression tests
-│   ├── README.md                # Test documentation
-│   ├── conftest.py              # Test fixtures
-│   └── test_*.py                # Test cases by feature
+├── tests/                       # pytest regression tests
 ├── THIRD_PARTY_NOTICES.md       # Third-party notices
 ├── README.md                    # Chinese documentation
 ├── README_en-US.md              # English documentation

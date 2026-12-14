@@ -6,35 +6,22 @@
 
 `yml2cc` 是一个基于 YAML ，面向 Geant4 的几何工程生成工具。本项目将 Geant4 建模时真正需要人为提供的信息剥离出来，自动生成一般 Geant4 工程中都有的重复代码，可大大降低完成一个 Geant4 项目的工程难度。它读取一个 YAML 文件中的探测器几何描述，生成一个可编译运行的 Geant4 CMake 工程，并支持内置 Geant4 solid、STL 模型和简单布尔几何。
 
+`yml2cc` 遵循单文件设计原则，所有功能代码全部放在一个文件中，仅需复制 `yml2cc.py` 单个文件到任何需要它的地方即可使用。
+
 仓库中还包含一个 PyVista/Qt 预览器，可以在生成和编译 Geant4 工程之前快速检查 YAML 几何层级、STL 位置、颜色和大致形状。
 
 由于新版本 yml2cc 更新，预览器功能暂时移除，待后续更新完善。
 
-## 文件说明
+## 仓库文件说明
 
 ```text
 .
 ├── yml2cc.py                    # YAML 到 Geant4 C++ 工程的生成器
 ├── construct.yml                # 示例几何描述文件
-├── requirements.txt             # 生成器运行依赖（PyYAML）
-├── example/                     # 示例 Geant4 工程及构建脚本
-│   ├── CMakeLists.txt           # 示例工程的 CMake 配置
-│   ├── main.cc                  # 示例工程程序入口
-│   ├── build_and_run.sh         # 生成、编译并运行示例工程的脚本
-│   ├── include/                 # 示例工程头文件
-│   ├── src/                     # 示例工程源文件
-│   ├── init_vis.mac             # 可视化初始化宏
-│   ├── vis.mac                  # 可视化命令宏
-│   ├── gui.mac                  # GUI 宏
-│   ├── *.STL                    # 示例工程使用的 STL 模型
-│   ├── licenses/                # 示例工程第三方许可证
-│   └── THIRD_PARTY_NOTICES.md   # 示例工程第三方声明
+├── requirements.txt             # 生成器运行依赖（仅 PyYAML）
 ├── models/                      # 示例 STL 模型
 ├── licenses/                    # 第三方许可证（CADMesh、Geant4）
-├── tests/test_yml2cc/           # pytest 回归测试
-│   ├── README.md                # 测试说明
-│   ├── conftest.py              # 测试夹具
-│   └── test_*.py                # 各功能测试用例
+├── tests/                       # pytest 回归测试
 ├── THIRD_PARTY_NOTICES.md       # 第三方声明
 ├── README.md                    # 中文说明文档
 ├── README_en-US.md              # 英文说明文档
